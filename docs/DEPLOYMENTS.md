@@ -11,9 +11,9 @@ Git history was rewritten to correct the author/committer email
 commit equivalents are listed alongside the Vercel-recorded SHAs below.
 
 ## M10 — Turnstile, Sentry, intake hardening + payload/next CVE patch
-- Vercel deployment (production): flow-j52meob66-nasdadawgs-projects.vercel.app
-- Vercel-recorded commit SHA: b1b4fabf48e0cb03d96fdf70ac96113ca8f8f32f
-  (docs commit; code fix SHA = b15d7336c3f0893a0ac353a2c357108140430748)
+- Vercel deployment (production): flow-hzj2hftxj-nasdadawgs-projects.vercel.app
+- Vercel-recorded commit SHA: 0245dc543080231b8164772744c097a357295b3f
+  (fix: tighten precheck rate limit 30 -> 5 per 10 min)
 - Status: READY
 - Production alias: flow-ruby-two.vercel.app
 - Rollback target (previous production): flow-awvxl0hk0-nasdadawgs-projects.vercel.app (M9)
@@ -27,6 +27,8 @@ commit equivalents are listed alongside the Vercel-recorded SHAs below.
     (legacy-peer-deps=true) so Vercel resolves Payload peer deps.
   - b15d7336c3f0893a0ac353a2c357108140430748 — fix: rate limiter fails open
     on redis error (see incident below).
+  - 0245dc543080231b8164772744c097a357295b3f — fix: tighten precheck rate
+    limit 30 → 5 per 10 min (see token rotation note below).
 - Incident (limiter fail-closed): the initial M10 deploy returned 500 on
   POST /api/leads — the rate limiter (lib/rate-limit.ts) hit the Upstash
   Redis host `regular-toad-121872.upstash.io`, which had been deleted
@@ -43,10 +45,11 @@ commit equivalents are listed alongside the Vercel-recorded SHAs below.
   - B. Deploy flow-j52meob66-nasdadawgs-projects.vercel.app, SHA b1b4fab,
     READY/PROMOTED.
   - C. Smoke: /admin/login 200, POST no-token 400, POST invalid-token 403.
-  - D. Rate-limit live (10 rapid no-token POSTs): 10×400, no 429 — FAILED.
-    The no-token path hits the precheck limiter (30 req/10min), not the real
-    quota (5 req/10min, which sits behind Turnstile), so 10 requests stay
-    under the threshold. Logs clean (no ENOTFOUND / fail-open).
+  - D. Rate-limit live (10 rapid no-token POSTs): first run 10×400, no 429 —
+    FAILED (precheck was 30 req/10min, looser than the real 5 req/10min quota
+    behind Turnstile). Fixed: precheck tightened 30 → 5 (commit 0245dc5,
+    deployed flow-hzj2hftxj). Re-run: 400 400 400 400 400 429 — 429 on the
+    6th request. PASSED. Logs clean (no ENOTFOUND / fail-open).
 
 ## M9 — Guided lead follow-up completion
 - Vercel deployment (production): flow-awvxl0hk0-nasdadawgs-projects.vercel.app
