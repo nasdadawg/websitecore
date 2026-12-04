@@ -41,12 +41,13 @@ function getPrecheckRatelimit(): Ratelimit | null {
       token: env.UPSTASH_REDIS_REST_TOKEN,
     });
 
-    // Cheap flood gate run BEFORE a Siteverify call: 30 hits per 10-minute
-    // window. Loose on purpose — it only exists to stop obvious bot floods
-    // from burning Siteverify calls, not to throttle genuine submissions.
+    // Cheap flood gate run BEFORE a Siteverify call: 5 hits per 10-minute
+    // window, matching the "real" submission quota. No-token requests never
+    // reach the real quota (they 400 at the Turnstile guard), so this is the
+    // only limit a no-token flood hits — keep it tight.
     precheckRatelimit = new Ratelimit({
       redis,
-      limiter: Ratelimit.slidingWindow(30, "10 m"),
+      limiter: Ratelimit.slidingWindow(5, "10 m"),
       prefix: "lead:pre",
     });
   }
@@ -87,8 +88,9 @@ export async function rateLimitLead(identifier: string): Promise<RateLimitResult
 }
 
 /**
- * Cheap pre-check throttle, run BEFORE spending a Siteverify call. A looser
- * window than `rateLimitLead`; its only job is to reject obvious floods early.
+ * Cheap pre-check throttle, run BEFORE spending a Siteverify call. Same
+ * window as `rateLimitLead`; its job is to reject floods (including no-token
+ * floods) before any Siteverify call is spent.
  */
 export async function precheckRateLimit(identifier: string): Promise<RateLimitResult> {
   const rl = getPrecheckRatelimit();
