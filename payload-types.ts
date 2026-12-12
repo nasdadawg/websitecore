@@ -77,6 +77,9 @@ export interface Config {
     'tool-usage': ToolUsage;
     'gbp-connections': GbpConnection;
     'review-requests': ReviewRequest;
+    posts: Post;
+    services: Service;
+    testimonials: Testimonial;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -94,6 +97,9 @@ export interface Config {
     'tool-usage': ToolUsageSelect<false> | ToolUsageSelect<true>;
     'gbp-connections': GbpConnectionsSelect<false> | GbpConnectionsSelect<true>;
     'review-requests': ReviewRequestsSelect<false> | ReviewRequestsSelect<true>;
+    posts: PostsSelect<false> | PostsSelect<true>;
+    services: ServicesSelect<false> | ServicesSelect<true>;
+    testimonials: TestimonialsSelect<false> | TestimonialsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -418,6 +424,141 @@ export interface ReviewRequest {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts".
+ */
+export interface Post {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  title: string;
+  /**
+   * URL-friendly identifier — unique within your tenant (e.g. "how-to-pick-a-roofer")
+   */
+  slug: string;
+  /**
+   * 1–2 sentences shown in blog listings and meta description fallback
+   */
+  excerpt?: string | null;
+  /**
+   * Markdown content for the blog post body
+   */
+  content?: string | null;
+  /**
+   * Full URL of the cover image (Unsplash, Cloudinary, etc.)
+   */
+  coverImage?: string | null;
+  status?: ('draft' | 'published') | null;
+  publishedAt?: string | null;
+  /**
+   * Topics (e.g. "roofing", "insurance claims")
+   */
+  tags?: string[] | null;
+  /**
+   * Override for <title> tag (60 chars max). Defaults to post title if blank.
+   */
+  seoTitle?: string | null;
+  /**
+   * Meta description shown in Google (150–160 chars)
+   */
+  seoDescription?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  title: string;
+  /**
+   * URL slug for the service page (e.g. "roof-replacement")
+   */
+  slug: string;
+  /**
+   * 1–2 sentences for service cards and schema markup
+   */
+  shortDescription?: string | null;
+  /**
+   * Full service page body copy (Markdown)
+   */
+  content?: string | null;
+  /**
+   * Phosphor icon name (e.g. "HouseSimple", "Wrench") used in service cards
+   */
+  icon?: string | null;
+  /**
+   * Full URL of the service hero/thumbnail image
+   */
+  coverImage?: string | null;
+  /**
+   * Display price range (e.g. "Starting at $850" or "$500–$3,000")
+   */
+  priceRange?: string | null;
+  /**
+   * Typical job duration shown to customers (e.g. "1–2 days")
+   */
+  duration?: string | null;
+  /**
+   * Show prominently on the homepage services section
+   */
+  featured?: boolean | null;
+  /**
+   * Lower number = shown first (ascending sort)
+   */
+  sortOrder?: number | null;
+  /**
+   * <title> tag override for the service page (60 chars max)
+   */
+  seoTitle?: string | null;
+  /**
+   * Meta description for the service page (150–160 chars)
+   */
+  seoDescription?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "testimonials".
+ */
+export interface Testimonial {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  /**
+   * Reviewer first name + last initial (e.g. "Maria G.")
+   */
+  name: string;
+  /**
+   * Short context shown under name (e.g. "Homeowner in Torrance" or "2024 Civic Type R")
+   */
+  role?: string | null;
+  /**
+   * Review text — keep under 3 lines for display (100–180 chars ideal)
+   */
+  quote: string;
+  /**
+   * Star rating 1–5
+   */
+  rating?: number | null;
+  /**
+   * Full URL of reviewer avatar/photo (optional)
+   */
+  avatar?: string | null;
+  /**
+   * Show on homepage testimonials section
+   */
+  featured?: boolean | null;
+  source?: ('google' | 'yelp' | 'facebook' | 'direct') | null;
+  /**
+   * Date of original review
+   */
+  reviewDate?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -479,6 +620,18 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'review-requests';
         value: number | ReviewRequest;
+      } | null)
+    | ({
+        relationTo: 'posts';
+        value: number | Post;
+      } | null)
+    | ({
+        relationTo: 'services';
+        value: number | Service;
+      } | null)
+    | ({
+        relationTo: 'testimonials';
+        value: number | Testimonial;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -692,6 +845,63 @@ export interface ReviewRequestsSelect<T extends boolean = true> {
   lead?: T;
   createdAt?: T;
   updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "posts_select".
+ */
+export interface PostsSelect<T extends boolean = true> {
+  tenant?: T;
+  title?: T;
+  slug?: T;
+  excerpt?: T;
+  content?: T;
+  coverImage?: T;
+  status?: T;
+  publishedAt?: T;
+  tags?: T;
+  seoTitle?: T;
+  seoDescription?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services_select".
+ */
+export interface ServicesSelect<T extends boolean = true> {
+  tenant?: T;
+  title?: T;
+  slug?: T;
+  shortDescription?: T;
+  content?: T;
+  icon?: T;
+  coverImage?: T;
+  priceRange?: T;
+  duration?: T;
+  featured?: T;
+  sortOrder?: T;
+  seoTitle?: T;
+  seoDescription?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "testimonials_select".
+ */
+export interface TestimonialsSelect<T extends boolean = true> {
+  tenant?: T;
+  name?: T;
+  role?: T;
+  quote?: T;
+  rating?: T;
+  avatar?: T;
+  featured?: T;
+  source?: T;
+  reviewDate?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -11,6 +11,10 @@ import { Tools } from './Tools';
 import { ToolUsage } from './ToolUsage';
 import { GBPConnections } from './GBPConnections';
 import { ReviewRequests } from './ReviewRequests';
+// M19 — public-facing content collections
+import { Posts } from './Posts';
+import { Services } from './Services';
+import { Testimonials } from './Testimonials';
 
 export const collections: CollectionConfig[] = [
   Users,
@@ -25,6 +29,10 @@ export const collections: CollectionConfig[] = [
   ToolUsage,
   GBPConnections,
   ReviewRequests,
+  // M19 — public-facing content (tenant-scoped, public read)
+  Posts,
+  Services,
+  Testimonials,
 ];
 
 /**
@@ -69,7 +77,8 @@ export const plugins = [
       'audit-logs': {},
       // M11-M13 — tenant-scoped via plugin
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...({ 'tool-usage': {}, 'gbp-connections': {}, 'review-requests': {} } as any),
+      ...({ 'tool-usage': {}, 'gbp-connections': {}, 'review-requests': {},
+            'posts': {}, 'services': {}, 'testimonials': {} } as any),
     },
     userHasAccessToAllTenants: (user) =>
       (user as { role?: string } | null)?.role === 'agency-owner',
