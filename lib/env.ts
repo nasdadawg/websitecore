@@ -30,6 +30,8 @@ const envSchema = z.object({
 
   APP_URL: z.string().default(""),
   QSTASH_TOKEN: z.string().default(""),
+  QSTASH_CURRENT_SIGNING_KEY: z.string().default(""),
+  QSTASH_NEXT_SIGNING_KEY: z.string().default(""),
 
   // M11 — AI image layer (Fal.ai)
   FAL_KEY: z.string().default(""),
@@ -50,7 +52,7 @@ const envSchema = z.object({
   CRON_SECRET: z.string().default(""),
 
   // M15 — VAPI voice follow-up (real estate)
-  VAPI_API_KEY: z.string().default(""),
+  VAPI_API_KEY: z.string().default(''),
 });
 
 export const env = envSchema.parse(process.env);

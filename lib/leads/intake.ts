@@ -3,6 +3,7 @@ import type { Payload } from 'payload';
 import { LeadIntakeSchema } from './schema';
 import { resolveTenantFromSecret, type ResolvedTenant } from './resolve-tenant';
 import { initiateLeadCall } from '@/lib/vapi';
+import { scheduleFollowUpSequence } from '@/lib/followup/schedule';
 import { captureException } from '@sentry/node';
 
 export type IntakeInput = {
@@ -70,9 +71,23 @@ export async function intakeLead(payload: Payload, input: IntakeInput): Promise<
     overrideAccess: true,
   });
 
-  // M15 — VAPI voice follow-up for real estate tenants (fire-and-forget)
-  // Only triggers when: niche=real_estate + voice-followup enabled + phone present
+  // M15 — VAPI voice follow-up (fire-and-forget, all niches)
   void triggerVoiceFollowupIfApplicable(payload, String(lead.id), resolved, parsed.data);
+
+  // M16 — Schedule SMS follow-up sequence via QStash (fire-and-forget)
+  void scheduleFollowUpSequence({
+    leadId: String(lead.id),
+    tenantId: String(resolved.tenant.id),
+    niche: (resolved.tenant as any).niche ?? 'contractor',
+    context: {
+      customerName: parsed.data.name,
+      businessName: String(resolved.tenant.name),
+      serviceType: undefined, // future: extract from message via AI
+      niche: (resolved.tenant as any).niche ?? 'contractor',
+    },
+  }).catch((err) => {
+    captureException(err, { tags: { followup_error: 'schedule_sequence', leadId: String(lead.id) } });
+  });
 
   return { status: 202, success: true, lead, resolved, deduplicated: false };
 }
