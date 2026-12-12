@@ -19,6 +19,19 @@ const BASE_DOMAIN = process.env.APP_BASE_DOMAIN ?? "localhost:3000";
  * The actual tenant row is resolved (and cached) by `lib/tenant.ts`.
  */
 export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Portal auth guard — redirect to login if no session token
+  if (pathname.startsWith('/portal') && !pathname.startsWith('/portal/login')) {
+    const token = request.cookies.get('payload-token')?.value;
+    if (!token) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = '/portal/login';
+      loginUrl.searchParams.set('from', pathname);
+      return NextResponse.redirect(loginUrl);
+    }
+  }
+
   const host = request.headers.get("host") ?? request.nextUrl.host;
   const resolution = resolveHost(host, BASE_DOMAIN);
 
