@@ -62,7 +62,7 @@ export const Tenants: CollectionConfig = {
         // Real Estate
         { label: 'Virtual Staging', value: 'virtual-staging' },
         { label: 'Listing Copy Generator', value: 'listing-copy' },
-        { label: 'Voice Lead Follow-up (VAPI)', value: 'voice-followup' },
+        { label: 'Voice Lead Follow-up — AI calls within 60s (VAPI)', value: 'voice-followup' },
       ],
     },
     // M11 — monthly AI spend cap in cents (default $50)

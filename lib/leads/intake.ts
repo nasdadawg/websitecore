@@ -97,13 +97,16 @@ async function triggerVoiceFollowupIfApplicable(
     const niche = (tenant as any).niche as string | null;
     const enabledTools = ((tenant as any).enabledTools as string[] | null) ?? [];
 
-    if (niche !== 'real_estate' || !enabledTools.includes('voice-followup')) return;
+    // voice-followup works for all niches — speed-to-lead matters for
+    // roofers, auto shops, and real estate agents equally
+    if (!enabledTools.includes('voice-followup')) return;
     if (!leadData.phone) return;
 
     const result = await initiateLeadCall({
       customerPhone: leadData.phone,
       customerName: leadData.name ?? 'there',
       agentName: tenant.name as string,
+      niche: niche ?? 'contractor',
     });
 
     if (result.ok) {

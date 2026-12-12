@@ -24,6 +24,7 @@ export interface VapiCallInput {
   customerPhone: string;  // E.164
   customerName: string;
   agentName: string;      // Business name / agent name
+  niche?: string;         // 'contractor' | 'auto' | 'real_estate' — tailors the script
   propertyAddress?: string;
 }
 
@@ -57,16 +58,7 @@ export async function initiateLeadCall(input: VapiCallInput): Promise<VapiCallRe
     return { ok: false, error: `Invalid phone number format: ${input.customerPhone}` };
   }
 
-  const propertyContext = input.propertyAddress
-    ? ` regarding the property at ${input.propertyAddress}`
-    : '';
-
-  const script =
-    `You are a helpful real estate assistant calling on behalf of ${input.agentName}. ` +
-    `The caller, ${input.customerName}, recently submitted a lead inquiry${propertyContext}. ` +
-    `Your goal is to: (1) confirm their interest, (2) answer basic questions, ` +
-    `(3) offer to schedule a showing or callback. ` +
-    `Be friendly, professional, and brief. Do not make up property details you don't know.`;
+  const script = buildScript(input);
 
   try {
     const res = await fetch(`${VAPI_BASE}/call/phone`, {
@@ -82,7 +74,7 @@ export async function initiateLeadCall(input: VapiCallInput): Promise<VapiCallRe
           name: input.customerName,
         },
         assistant: {
-          firstMessage: `Hi ${input.customerName}, this is an assistant calling from ${input.agentName}. Is now a good time for a quick 2-minute chat?`,
+          firstMessage: buildFirstMessage(input),
           model: {
             provider: 'openai',
             model: 'gpt-4o-mini',
@@ -113,6 +105,65 @@ export async function initiateLeadCall(input: VapiCallInput): Promise<VapiCallRe
   } catch (err) {
     captureException(err, { tags: { vapi_error: 'initiate_call' } });
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Script builder — niche-aware
+// ---------------------------------------------------------------------------
+
+function buildScript(input: VapiCallInput): string {
+  const name = input.agentName;
+  const customer = input.customerName;
+
+  switch (input.niche) {
+    case 'contractor':
+      return (
+        `You are a friendly scheduling assistant calling on behalf of ${name}, a local home service contractor. ` +
+        `${customer} just submitted a job inquiry. ` +
+        `Your goals: (1) confirm what type of work they need, (2) get a rough sense of urgency and timeline, ` +
+        `(3) offer to schedule a free estimate or callback with the owner. ` +
+        `Keep it under 3 minutes. Be professional, not pushy. ` +
+        `If they ask for a price, say the owner will give an exact quote at the estimate. ` +
+        `Do not make up details about the company's availability or pricing.`
+      );
+
+    case 'auto':
+      return (
+        `You are a friendly scheduling assistant calling on behalf of ${name}, a local auto service business. ` +
+        `${customer} just submitted a service inquiry. ` +
+        `Your goals: (1) confirm what service they need (detail, repair, tint, wrap, etc.), ` +
+        `(2) get their vehicle type, (3) offer to schedule a drop-off or get them a quote. ` +
+        `Keep it under 3 minutes. Be casual and helpful. ` +
+        `If they ask for pricing, say you can get them an exact number once you know the vehicle. ` +
+        `Do not make up turnaround times or specific prices.`
+      );
+
+    case 'real_estate':
+    default:
+      return (
+        `You are a helpful real estate assistant calling on behalf of ${name}. ` +
+        `${customer} recently submitted a property inquiry` +
+        (input.propertyAddress ? ` regarding ${input.propertyAddress}` : '') + `. ` +
+        `Your goals: (1) confirm their interest and timeline, (2) answer basic questions, ` +
+        `(3) offer to schedule a showing or a callback with the agent. ` +
+        `Be friendly, professional, and brief. Do not make up property details you don't know.`
+      );
+  }
+}
+
+function buildFirstMessage(input: VapiCallInput): string {
+  const name = input.agentName;
+  const customer = input.customerName;
+
+  switch (input.niche) {
+    case 'contractor':
+      return `Hi ${customer}, this is an assistant calling from ${name}. You just reached out about a home project — is now a good time for a quick 2-minute chat?`;
+    case 'auto':
+      return `Hi ${customer}, this is an assistant from ${name}. You just submitted a service request — got about 2 minutes to confirm the details?`;
+    case 'real_estate':
+    default:
+      return `Hi ${customer}, this is an assistant calling from ${name}. You just submitted a property inquiry — is now a good time for a quick 2-minute chat?`;
   }
 }
 
