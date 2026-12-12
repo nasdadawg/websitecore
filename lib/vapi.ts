@@ -75,19 +75,52 @@ export async function initiateLeadCall(input: VapiCallInput): Promise<VapiCallRe
         },
         assistant: {
           firstMessage: buildFirstMessage(input),
+
+          // Deepgram nova-3-phonecall: purpose-built for phone audio —
+          // handles background noise, accents, low-quality cellular far better
+          // than Whisper or generic models
+          transcriber: {
+            provider: 'deepgram',
+            model: 'nova-3-phonecall',
+            language: 'en-US',
+            // Wait longer before treating silence as end-of-turn —
+            // prevents cutting the caller off mid-sentence
+            endpointing: 400,
+          },
+
           model: {
             provider: 'openai',
             model: 'gpt-4o-mini',
             systemPrompt: script,
+            // Limit response length — shorter responses are clearer on calls
+            maxTokens: 120,
+            temperature: 0.4,
           },
+
           voice: {
             provider: 'openai',
             voiceId: 'alloy',
+            // Slight speed reduction — easier to follow on a phone call
+            speed: 0.95,
           },
+
+          // Hang up if voicemail detected — don't talk to a recording
+          voicemailDetection: {
+            provider: 'twilio',
+            voicemailDetectionTypes: ['machine_end_beep', 'machine_end_silence'],
+            enabled: true,
+          },
+
+          // Background noise suppression
+          backgroundDenoisingEnabled: true,
+
+          // Backchanneling: "mm-hmm", "got it" — sounds more human, signals it's listening
+          backchannelingEnabled: true,
+
           recordingEnabled: false,
-          endCallMessage: 'Thanks for your time! Someone from our team will follow up with you soon. Have a great day.',
+          endCallMessage: 'Great, thanks for your time. Someone will be in touch soon.',
           endCallFunctionEnabled: true,
-          maxDurationSeconds: 300, // 5 min cap
+          maxDurationSeconds: 240, // 4 min hard cap
         },
       }),
     });
@@ -116,39 +149,62 @@ function buildScript(input: VapiCallInput): string {
   const name = input.agentName;
   const customer = input.customerName;
 
+  // Shared rules appended to every script — handle confusion and keep calls tight
+  const sharedRules = [
+    'CONVERSATION RULES:',
+    '- Ask ONE question at a time. Wait for a full answer before moving on.',
+    '- Keep every response under 2 sentences.',
+    '- If you do not understand what the caller said, say exactly: "Sorry, I missed that — could you say it one more time?" Do this a maximum of 2 times per exchange. After 2 misses, say "No problem, I\'ll have someone call you back directly" and end the call.',
+    '- Never ask two questions in one sentence.',
+    '- Never summarize back what the caller said unless confirming a specific detail like a date or phone number.',
+    '- If the caller wants to talk to a human, say "Of course — I\'ll make sure someone calls you back shortly" and end the call.',
+    '- Do not make up prices, availability, or company details.',
+  ].join('\n');
+
   switch (input.niche) {
     case 'contractor':
-      return (
-        `You are a friendly scheduling assistant calling on behalf of ${name}, a local home service contractor. ` +
-        `${customer} just submitted a job inquiry. ` +
-        `Your goals: (1) confirm what type of work they need, (2) get a rough sense of urgency and timeline, ` +
-        `(3) offer to schedule a free estimate or callback with the owner. ` +
-        `Keep it under 3 minutes. Be professional, not pushy. ` +
-        `If they ask for a price, say the owner will give an exact quote at the estimate. ` +
-        `Do not make up details about the company's availability or pricing.`
-      );
+      return [
+        `You are a scheduling assistant for ${name}, a local home service contractor.`,
+        `${customer} just submitted a job inquiry online. You are calling to confirm the details.`,
+        '',
+        'CONVERSATION FLOW (one step at a time):',
+        '1. Ask what type of work they need.',
+        '2. Ask how urgent it is — do they need someone out this week or is it flexible?',
+        '3. Confirm their address is in the service area (just ask the city/area).',
+        '4. Tell them the owner will reach out to schedule a free estimate, and confirm the best callback number.',
+        '',
+        sharedRules,
+      ].join('\n');
 
     case 'auto':
-      return (
-        `You are a friendly scheduling assistant calling on behalf of ${name}, a local auto service business. ` +
-        `${customer} just submitted a service inquiry. ` +
-        `Your goals: (1) confirm what service they need (detail, repair, tint, wrap, etc.), ` +
-        `(2) get their vehicle type, (3) offer to schedule a drop-off or get them a quote. ` +
-        `Keep it under 3 minutes. Be casual and helpful. ` +
-        `If they ask for pricing, say you can get them an exact number once you know the vehicle. ` +
-        `Do not make up turnaround times or specific prices.`
-      );
+      return [
+        `You are a scheduling assistant for ${name}, a local auto service business.`,
+        `${customer} just submitted a service inquiry online. You are calling to confirm the details.`,
+        '',
+        'CONVERSATION FLOW (one step at a time):',
+        '1. Ask what service they need.',
+        '2. Ask what year, make, and model their vehicle is.',
+        '3. Ask if they want to drop it off or if they need pickup (only if relevant).',
+        '4. Tell them the shop will follow up with availability and confirm the best callback number.',
+        '',
+        sharedRules,
+      ].join('\n');
 
     case 'real_estate':
     default:
-      return (
-        `You are a helpful real estate assistant calling on behalf of ${name}. ` +
-        `${customer} recently submitted a property inquiry` +
-        (input.propertyAddress ? ` regarding ${input.propertyAddress}` : '') + `. ` +
-        `Your goals: (1) confirm their interest and timeline, (2) answer basic questions, ` +
-        `(3) offer to schedule a showing or a callback with the agent. ` +
-        `Be friendly, professional, and brief. Do not make up property details you don't know.`
-      );
+      return [
+        `You are a scheduling assistant for ${name}, a real estate agent.`,
+        `${customer} recently submitted a property inquiry online` +
+          (input.propertyAddress ? ` about ${input.propertyAddress}` : '') + `. You are calling to confirm interest.`,
+        '',
+        'CONVERSATION FLOW (one step at a time):',
+        '1. Confirm they are still interested in the property.',
+        '2. Ask if they are looking to buy soon or just browsing.',
+        '3. Ask if they would like to schedule a showing or have the agent call them back.',
+        '4. Confirm the best callback number.',
+        '',
+        sharedRules,
+      ].join('\n');
   }
 }
 
