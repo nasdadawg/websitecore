@@ -1,0 +1,12 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/gbp-weekly-post",
+      "schedule": "0 17 * * 1"
+    },
+    {
+      "path": "/api/cron/gbp-review-replies",
+      "schedule": "0 16 * * *"
+    }
+  ]
+}

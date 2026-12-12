@@ -6,6 +6,11 @@ import { Sites } from './Sites';
 import { Leads } from './Leads';
 import { LeadEvents } from './LeadEvents';
 import { AuditLogs } from './AuditLogs';
+// M11-M13
+import { Tools } from './Tools';
+import { ToolUsage } from './ToolUsage';
+import { GBPConnections } from './GBPConnections';
+import { ReviewRequests } from './ReviewRequests';
 
 export const collections: CollectionConfig[] = [
   Users,
@@ -14,6 +19,12 @@ export const collections: CollectionConfig[] = [
   Leads,
   LeadEvents,
   AuditLogs,
+  // M11 — global tool registry (not tenant-scoped)
+  Tools,
+  // M11-M13 — tenant-scoped (multi-tenant plugin adds tenant field)
+  ToolUsage,
+  GBPConnections,
+  ReviewRequests,
 ];
 
 /**
@@ -56,6 +67,9 @@ export const plugins = [
       leads: {},
       'lead-events': {},
       'audit-logs': {},
+      // M11-M13 — tenant-scoped via plugin
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...({ 'tool-usage': {}, 'gbp-connections': {}, 'review-requests': {} } as any),
     },
     userHasAccessToAllTenants: (user) =>
       (user as { role?: string } | null)?.role === 'agency-owner',

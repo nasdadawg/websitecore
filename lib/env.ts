@@ -30,6 +30,27 @@ const envSchema = z.object({
 
   APP_URL: z.string().default(""),
   QSTASH_TOKEN: z.string().default(""),
+
+  // M11 — AI image layer (Fal.ai)
+  FAL_KEY: z.string().default(""),
+
+  // M11 — text generation (OpenRouter)
+  OPENROUTER_API_KEY: z.string().default(""),
+
+  // M11 — SMS review flywheel (Twilio)
+  TWILIO_ACCOUNT_SID: z.string().default(""),
+  TWILIO_AUTH_TOKEN: z.string().default(""),
+  TWILIO_FROM_NUMBER: z.string().default(""),
+
+  // M11 — Google Business Profile OAuth
+  GBP_CLIENT_ID: z.string().default(""),
+  GBP_CLIENT_SECRET: z.string().default(""),
+
+  // M11 — cron endpoint protection
+  CRON_SECRET: z.string().default(""),
+
+  // M15 — VAPI voice follow-up (real estate)
+  VAPI_API_KEY: z.string().default(""),
 });
 
 export const env = envSchema.parse(process.env);

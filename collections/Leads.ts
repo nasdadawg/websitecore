@@ -127,6 +127,18 @@ export const Leads: CollectionConfig = {
       admin: { readOnly: true },
       // The site that captured this lead (resolved from its per-site secret).
     },
+    // M13 — review flywheel: set via PATCH /api/leads/[id]/complete
+    {
+      name: 'jobCompletedAt',
+      type: 'date',
+      admin: { description: 'When the job was marked complete — triggers review SMS' },
+    },
+    // M15 — VAPI voice follow-up for real estate
+    {
+      name: 'vapiCallId',
+      type: 'text',
+      admin: { readOnly: true, description: 'VAPI call ID if voice follow-up was triggered' },
+    },
   ],
   // Tenant-scoped lead listing: compound index on (tenant, createdAt).
   indexes: [{ fields: ['tenant', 'createdAt'] }],

@@ -16,12 +16,12 @@ async function seed() {
 
   const tenantA = await payload.create({
     collection: 'tenants',
-    data: { name: 'Demo Auto Detail', slug: 'demo-a', notifyEmail: 'owner-a@example.com' },
+    data: { name: 'Demo Auto Detail', slug: 'demo-a', notifyEmail: 'owner-a@example.com', niche: 'auto' as const },
     overrideAccess: true,
   });
   const tenantB = await payload.create({
     collection: 'tenants',
-    data: { name: 'Demo Exotic Rentals', slug: 'demo-b', notifyEmail: 'owner-b@example.com' },
+    data: { name: 'Demo Exotic Rentals', slug: 'demo-b', notifyEmail: 'owner-b@example.com', niche: 'auto' as const },
     overrideAccess: true,
   });
 

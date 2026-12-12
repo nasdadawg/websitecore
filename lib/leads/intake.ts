@@ -2,6 +2,8 @@
 import type { Payload } from 'payload';
 import { LeadIntakeSchema } from './schema';
 import { resolveTenantFromSecret, type ResolvedTenant } from './resolve-tenant';
+import { initiateLeadCall } from '@/lib/vapi';
+import { captureException } from '@sentry/node';
 
 export type IntakeInput = {
   secret: string | null;
@@ -68,5 +70,56 @@ export async function intakeLead(payload: Payload, input: IntakeInput): Promise<
     overrideAccess: true,
   });
 
+  // M15 — VAPI voice follow-up for real estate tenants (fire-and-forget)
+  // Only triggers when: niche=real_estate + voice-followup enabled + phone present
+  void triggerVoiceFollowupIfApplicable(payload, String(lead.id), resolved, parsed.data);
+
   return { status: 202, success: true, lead, resolved, deduplicated: false };
+}
+
+// ---------------------------------------------------------------------------
+// M15 — Voice follow-up helper (non-blocking, never throws to caller)
+// ---------------------------------------------------------------------------
+
+async function triggerVoiceFollowupIfApplicable(
+  payload: Payload,
+  leadId: string,
+  resolved: ResolvedTenant,
+  leadData: { name?: string | null; phone?: string | null },
+): Promise<void> {
+  try {
+    const tenant = await payload.findByID({
+      collection: 'tenants',
+      id: resolved.tenant.id,
+      overrideAccess: true,
+    });
+
+    const niche = (tenant as any).niche as string | null;
+    const enabledTools = ((tenant as any).enabledTools as string[] | null) ?? [];
+
+    if (niche !== 'real_estate' || !enabledTools.includes('voice-followup')) return;
+    if (!leadData.phone) return;
+
+    const result = await initiateLeadCall({
+      customerPhone: leadData.phone,
+      customerName: leadData.name ?? 'there',
+      agentName: tenant.name as string,
+    });
+
+    if (result.ok) {
+      // Log VAPI call ID back onto the lead
+      await payload.update({
+        collection: 'leads',
+        id: leadId,
+        data: { vapiCallId: result.callId } as never,
+        overrideAccess: true,
+      });
+    } else {
+      captureException(new Error(`VAPI follow-up failed: ${result.error}`), {
+        tags: { vapi_error: 'intake_trigger', leadId },
+      });
+    }
+  } catch (err) {
+    captureException(err, { tags: { vapi_error: 'intake_trigger', leadId } });
+  }
 }

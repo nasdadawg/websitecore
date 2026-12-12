@@ -14,12 +14,12 @@ beforeAll(async () => {
 
   tenantA = await payload.create({
     collection: 'tenants',
-    data: { name: 'Tenant A', slug: 'tenant-a', notifyEmail: 'a@example.com' },
+    data: { name: 'Tenant A', slug: 'tenant-a', notifyEmail: 'a@example.com', niche: 'contractor' as const },
     overrideAccess: true,
   });
   tenantB = await payload.create({
     collection: 'tenants',
-    data: { name: 'Tenant B', slug: 'tenant-b', notifyEmail: 'b@example.com' },
+    data: { name: 'Tenant B', slug: 'tenant-b', notifyEmail: 'b@example.com', niche: 'contractor' as const },
     overrideAccess: true,
   });
 

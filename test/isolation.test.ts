@@ -23,12 +23,12 @@ beforeAll(async () => {
 
   tenantA = await payload.create({
     collection: 'tenants',
-    data: { name: 'Tenant A', slug: 'tenant-a', notifyEmail: 'a@example.com' },
+    data: { name: 'Tenant A', slug: 'tenant-a', notifyEmail: 'a@example.com', niche: 'contractor' as const },
     overrideAccess: true,
   });
   tenantB = await payload.create({
     collection: 'tenants',
-    data: { name: 'Tenant B', slug: 'tenant-b', notifyEmail: 'b@example.com' },
+    data: { name: 'Tenant B', slug: 'tenant-b', notifyEmail: 'b@example.com', niche: 'contractor' as const },
     overrideAccess: true,
   });
 
@@ -101,7 +101,7 @@ describe('tenant isolation (two real tenants)', () => {
     await expect(
       payload.create({
         collection: 'tenants',
-        data: { name: 'Rogue', slug: 'rogue', notifyEmail: 'rogue@example.com' },
+        data: { name: 'Rogue', slug: 'rogue', notifyEmail: 'rogue@example.com', niche: 'contractor' as const },
         req: { user: clientA },
         overrideAccess: false,
       }),

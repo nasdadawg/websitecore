@@ -73,6 +73,10 @@ export interface Config {
     leads: Lead;
     'lead-events': LeadEvent;
     'audit-logs': AuditLog;
+    tools: Tool;
+    'tool-usage': ToolUsage;
+    'gbp-connections': GbpConnection;
+    'review-requests': ReviewRequest;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -86,6 +90,10 @@ export interface Config {
     leads: LeadsSelect<false> | LeadsSelect<true>;
     'lead-events': LeadEventsSelect<false> | LeadEventsSelect<true>;
     'audit-logs': AuditLogsSelect<false> | AuditLogsSelect<true>;
+    tools: ToolsSelect<false> | ToolsSelect<true>;
+    'tool-usage': ToolUsageSelect<false> | ToolUsageSelect<true>;
+    'gbp-connections': GbpConnectionsSelect<false> | GbpConnectionsSelect<true>;
+    'review-requests': ReviewRequestsSelect<false> | ReviewRequestsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -167,6 +175,37 @@ export interface Tenant {
   name: string;
   slug: string;
   notifyEmail: string;
+  niche?: ('contractor' | 'auto' | 'real_estate') | null;
+  /**
+   * E.164 format e.g. +13105550100 — used for SMS review requests
+   */
+  notifyPhone?: string | null;
+  /**
+   * Full Google review URL for this business
+   */
+  googleReviewLink?: string | null;
+  /**
+   * Tools available on client sites for this tenant
+   */
+  enabledTools?:
+    | (
+        | 'headshots'
+        | 'gbp'
+        | 'review-flywheel'
+        | 'before-after'
+        | 'room-redesign'
+        | 'renovation-viz'
+        | 'car-photo-studio'
+        | 'car-before-after'
+        | 'virtual-staging'
+        | 'listing-copy'
+        | 'voice-followup'
+      )[]
+    | null;
+  /**
+   * Monthly Fal.ai spend cap per tenant in cents (5000 = $50)
+   */
+  aiSpendLimitCents?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -200,6 +239,14 @@ export interface Lead {
   nextFollowUp?: string | null;
   dealValue?: number | null;
   site?: (number | null) | Site;
+  /**
+   * When the job was marked complete — triggers review SMS
+   */
+  jobCompletedAt?: string | null;
+  /**
+   * VAPI call ID if voice follow-up was triggered
+   */
+  vapiCallId?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -249,6 +296,127 @@ export interface AuditLog {
   createdAt: string;
 }
 /**
+ * Registry of available AI tools. Agency owner managed.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tools".
+ */
+export interface Tool {
+  id: number;
+  /**
+   * Matches the enabledTools value on the Tenant e.g. "headshots"
+   */
+  slug: string;
+  label: string;
+  toolType: 'image' | 'text' | 'voice';
+  niches?: ('all' | 'contractor' | 'auto' | 'real_estate')[] | null;
+  /**
+   * Fal.ai model endpoint e.g. "fal-ai/image-apps-v2/headshot-photo"
+   */
+  falEndpoint?: string | null;
+  /**
+   * OpenRouter model slug e.g. "google/gemini-flash-1.5"
+   */
+  openrouterModel?: string | null;
+  /**
+   * Default system/user prompt template for text tools
+   */
+  defaultPrompt?: string | null;
+  /**
+   * JSON schema describing the tool input fields
+   */
+  inputSchema?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Estimated cost per call in 1/100 cents (400 = $0.04)
+   */
+  estCostHundredthsCent?: number | null;
+  enabled?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * AI tool call logs — read-only, written by the proxy route.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tool-usage".
+ */
+export interface ToolUsage {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  toolSlug: string;
+  costCents?: number | null;
+  /**
+   * No PII — file type + size only e.g. "image/jpeg 1.2MB"
+   */
+  inputSummary?: string | null;
+  success?: boolean | null;
+  errorMessage?: string | null;
+  /**
+   * Fal.ai request ID for support lookups
+   */
+  falRequestId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+/**
+ * Google Business Profile OAuth connections per tenant location.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gbp-connections".
+ */
+export interface GbpConnection {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  locationName?: string | null;
+  /**
+   * GBP account ID from Google API
+   */
+  gbpAccountId?: string | null;
+  /**
+   * GBP location name e.g. accounts/123/locations/456
+   */
+  gbpLocationId?: string | null;
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  tokenExpiresAt?: string | null;
+  connected?: boolean | null;
+  lastAutoPostAt?: string | null;
+  lastReviewCheckAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * SMS review request log — written by the review flywheel.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "review-requests".
+ */
+export interface ReviewRequest {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  /**
+   * SHA-256 hash of E.164 phone — not raw number
+   */
+  customerPhone: string;
+  customerName?: string | null;
+  status?: ('sent' | 'delivered' | 'failed' | 'opted-out') | null;
+  /**
+   * Twilio message SID for delivery tracking
+   */
+  twilioSid?: string | null;
+  lead?: (number | null) | Lead;
+  createdAt: string;
+  updatedAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -295,6 +463,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-logs';
         value: number | AuditLog;
+      } | null)
+    | ({
+        relationTo: 'tools';
+        value: number | Tool;
+      } | null)
+    | ({
+        relationTo: 'tool-usage';
+        value: number | ToolUsage;
+      } | null)
+    | ({
+        relationTo: 'gbp-connections';
+        value: number | GbpConnection;
+      } | null)
+    | ({
+        relationTo: 'review-requests';
+        value: number | ReviewRequest;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -376,6 +560,11 @@ export interface TenantsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   notifyEmail?: T;
+  niche?: T;
+  notifyPhone?: T;
+  googleReviewLink?: T;
+  enabledTools?: T;
+  aiSpendLimitCents?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -407,6 +596,8 @@ export interface LeadsSelect<T extends boolean = true> {
   nextFollowUp?: T;
   dealValue?: T;
   site?: T;
+  jobCompletedAt?: T;
+  vapiCallId?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -436,6 +627,71 @@ export interface AuditLogsSelect<T extends boolean = true> {
   metadata?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tools_select".
+ */
+export interface ToolsSelect<T extends boolean = true> {
+  slug?: T;
+  label?: T;
+  toolType?: T;
+  niches?: T;
+  falEndpoint?: T;
+  openrouterModel?: T;
+  defaultPrompt?: T;
+  inputSchema?: T;
+  estCostHundredthsCent?: T;
+  enabled?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tool-usage_select".
+ */
+export interface ToolUsageSelect<T extends boolean = true> {
+  tenant?: T;
+  toolSlug?: T;
+  costCents?: T;
+  inputSummary?: T;
+  success?: T;
+  errorMessage?: T;
+  falRequestId?: T;
+  createdAt?: T;
+  updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gbp-connections_select".
+ */
+export interface GbpConnectionsSelect<T extends boolean = true> {
+  tenant?: T;
+  locationName?: T;
+  gbpAccountId?: T;
+  gbpLocationId?: T;
+  accessToken?: T;
+  refreshToken?: T;
+  tokenExpiresAt?: T;
+  connected?: T;
+  lastAutoPostAt?: T;
+  lastReviewCheckAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "review-requests_select".
+ */
+export interface ReviewRequestsSelect<T extends boolean = true> {
+  tenant?: T;
+  customerPhone?: T;
+  customerName?: T;
+  status?: T;
+  twilioSid?: T;
+  lead?: T;
+  createdAt?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
