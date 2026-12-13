@@ -2,9 +2,9 @@ import type { CollectionConfig } from 'payload';
 import { tenantScopedRead, tenantScopedWrite } from '../access';
 
 /**
- * M20 — Calendly booking sync.
- * Created via POST /api/calendly/webhook on invitee.created.
- * Updated on invitee.canceled.
+ * M20 — Appointment bookings (internal website form + Calendly sync).
+ * Internal: POST /api/book
+ * Calendly:  POST /api/calendly/webhook
  */
 export const Appointments: CollectionConfig = {
   slug: 'appointments',
@@ -57,12 +57,14 @@ export const Appointments: CollectionConfig = {
     {
       name: 'source',
       type: 'select',
-      defaultValue: 'calendly',
+      defaultValue: 'website',
       options: [
-        { label: 'Calendly', value: 'calendly' },
-        { label: 'Manual',   value: 'manual' },
+        { label: 'Website Form', value: 'website' },
+        { label: 'Calendly',     value: 'calendly' },
+        { label: 'Manual',       value: 'manual' },
       ],
     },
+    { name: 'service', type: 'text', admin: { description: 'Service requested at time of booking' } },
     { name: 'notes', type: 'textarea' },
   ],
   indexes: [
