@@ -15,6 +15,9 @@ import { ReviewRequests } from './ReviewRequests';
 import { Posts } from './Posts';
 import { Services } from './Services';
 import { Testimonials } from './Testimonials';
+// M20 — two-way SMS + calendar bookings
+import { Messages } from './Messages';
+import { Appointments } from './Appointments';
 
 export const collections: CollectionConfig[] = [
   Users,
@@ -33,6 +36,9 @@ export const collections: CollectionConfig[] = [
   Posts,
   Services,
   Testimonials,
+  // M20 — two-way SMS threads + calendar bookings (tenant-scoped)
+  Messages,
+  Appointments,
 ];
 
 /**
@@ -78,7 +84,8 @@ export const plugins = [
       // M11-M13 — tenant-scoped via plugin
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ...({ 'tool-usage': {}, 'gbp-connections': {}, 'review-requests': {},
-            'posts': {}, 'services': {}, 'testimonials': {} } as any),
+            'posts': {}, 'services': {}, 'testimonials': {},
+            'messages': {}, 'appointments': {} } as any),
     },
     userHasAccessToAllTenants: (user) =>
       (user as { role?: string } | null)?.role === 'agency-owner',

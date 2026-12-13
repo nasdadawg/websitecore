@@ -1,7 +1,15 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+
+interface Message {
+  id: string; direction: 'inbound' | 'outbound'; body: string;
+  from: string; to: string; status: string; createdAt: string;
+}
+interface Appointment {
+  id: string; startTime: string; endTime?: string; status: string; source: string;
+}
 
 interface Lead {
   id: string; name: string; phone?: string; email?: string; message?: string;
@@ -49,21 +57,51 @@ export default function LeadDetail() {
   const router = useRouter();
   const [lead, setLead] = useState<Lead | null>(null);
   const [events, setEvents] = useState<Event[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notes, setNotes] = useState('');
   const [statusUpdating, setStatusUpdating] = useState(false);
+  const [smsBody, setSmsBody] = useState('');
+  const [sending, setSending] = useState(false);
+  const [tab, setTab] = useState<'timeline' | 'sms' | 'appointments'>('timeline');
+  const msgEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch(`/api/portal/leads/${id}`)
-      .then(r => r.json())
-      .then((d: { lead: Lead; events: Event[] }) => {
-        setLead(d.lead);
-        setNotes(d.lead.notes ?? '');
-        setEvents(d.events ?? []);
-        setLoading(false);
-      }).catch(() => setLoading(false));
+    const load = async () => {
+      const [leadRes, msgsRes, apptsRes] = await Promise.all([
+        fetch(`/api/portal/leads/${id}`),
+        fetch(`/cms-api/messages?where[lead][equals]=${id}&limit=100&depth=0&sort=createdAt`, { credentials: 'include' }),
+        fetch(`/cms-api/appointments?where[lead][equals]=${id}&limit=50&depth=0&sort=-startTime`, { credentials: 'include' }),
+      ]);
+      const [d, msgsData, apptsData] = await Promise.all([leadRes.json(), msgsRes.json(), apptsRes.json()]);
+      const lead_ = (d as { lead: Lead; events: Event[] });
+      setLead(lead_.lead);
+      setNotes(lead_.lead.notes ?? '');
+      setEvents(lead_.events ?? []);
+      setMessages((msgsData as { docs: Message[] }).docs ?? []);
+      setAppointments((apptsData as { docs: Appointment[] }).docs ?? []);
+      setLoading(false);
+    };
+    load().catch(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => { msgEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+
+  const sendSMS = async () => {
+    if (!smsBody.trim() || sending || !lead?.phone) return;
+    setSending(true);
+    try {
+      await fetch('/api/sms/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('site_secret') ?? ''}` },
+        body: JSON.stringify({ leadId: id, message: smsBody }),
+      });
+      setMessages(prev => [...prev, { id: Date.now().toString(), direction: 'outbound', body: smsBody, from: '', to: lead.phone ?? '', status: 'sent', createdAt: new Date().toISOString() }]);
+      setSmsBody('');
+    } finally { setSending(false); }
+  };
 
   const updateStatus = async (status: string) => {
     setStatusUpdating(true);
@@ -193,7 +231,7 @@ export default function LeadDetail() {
           </div>
         </div>
 
-        {/* Right — message + timeline */}
+        {/* Right — tabs: timeline / sms / appointments */}
         <div className="lg:col-span-2 space-y-4">
           {/* Original message */}
           {lead.message && (
@@ -203,34 +241,83 @@ export default function LeadDetail() {
             </div>
           )}
 
-          {/* Timeline */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-4">Activity Timeline</p>
-
-            {/* Built-in events from lead fields */}
-            <div className="space-y-0">
-              {/* AI call */}
-              {lead.vapiCallId && (
-                <TimelineItem icon="📞" title="AI voice call placed" sub={`Call ID: ${lead.vapiCallId}`} time={lead.createdAt} />
-              )}
-              {/* Job complete */}
-              {lead.jobCompletedAt && (
-                <TimelineItem icon="✅" title="Job marked complete" sub="Review request sent" time={lead.jobCompletedAt} />
-              )}
-              {/* Events from DB */}
-              {events.map(ev => (
-                <TimelineItem
-                  key={ev.id}
-                  icon={EVENT_ICONS[ev.type] ?? EVENT_ICONS.default}
-                  title={ev.type.replace(/\./g, ' ').replace(/_/g, ' ')}
-                  sub={ev.note ?? ''}
-                  time={ev.createdAt}
-                />
-              ))}
-              {/* Lead created */}
-              <TimelineItem icon="📥" title="Lead received" sub={`from form submission`} time={lead.createdAt} last />
-            </div>
+          {/* Tab bar */}
+          <div className="flex gap-1 border-b border-gray-200">
+            {(['timeline', 'sms', 'appointments'] as const).map(t => (
+              <button key={t} onClick={() => setTab(t)}
+                className={`px-4 py-2 text-sm font-medium capitalize transition-colors ${tab === t ? 'text-gray-900 border-b-2 border-gray-900' : 'text-gray-400 hover:text-gray-700'}`}>
+                {t === 'sms' ? `SMS (${messages.length})` : t === 'appointments' ? `Appts (${appointments.length})` : 'Timeline'}
+              </button>
+            ))}
           </div>
+
+          {/* Timeline tab */}
+          {tab === 'timeline' && (
+            <div className="bg-white rounded-xl border border-gray-200 p-5">
+              <div className="space-y-0">
+                {lead.vapiCallId && <TimelineItem icon="📞" title="AI voice call placed" sub={`Call ID: ${lead.vapiCallId}`} time={lead.createdAt} />}
+                {lead.jobCompletedAt && <TimelineItem icon="✅" title="Job marked complete" sub="Review request sent" time={lead.jobCompletedAt} />}
+                {events.map(ev => (
+                  <TimelineItem key={ev.id} icon={EVENT_ICONS[ev.type] ?? EVENT_ICONS.default}
+                    title={ev.type.replace(/\./g, ' ').replace(/_/g, ' ')} sub={ev.note ?? ''} time={ev.createdAt} />
+                ))}
+                <TimelineItem icon="📥" title="Lead received" sub="from form submission" time={lead.createdAt} last />
+              </div>
+            </div>
+          )}
+
+          {/* SMS tab */}
+          {tab === 'sms' && (
+            <div className="bg-white rounded-xl border border-gray-200 p-5">
+              <div className="space-y-3 max-h-96 overflow-y-auto pr-1 mb-4">
+                {messages.length === 0 && <p className="text-sm text-gray-400 text-center py-8">No messages yet.</p>}
+                {messages.map(msg => (
+                  <div key={msg.id} className={`flex ${msg.direction === 'outbound' ? 'justify-end' : 'justify-start'}`}>
+                    <div className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-sm ${msg.direction === 'outbound' ? 'bg-gray-900 text-white rounded-br-sm' : 'bg-gray-100 text-gray-800 rounded-bl-sm'}`}>
+                      <p>{msg.body}</p>
+                      <p className="text-[11px] mt-1 text-gray-400">
+                        {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {msg.status}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+                <div ref={msgEndRef} />
+              </div>
+              <div className="flex gap-2">
+                <textarea value={smsBody} onChange={e => setSmsBody(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendSMS(); } }}
+                  placeholder="Type a message… (Enter to send)" rows={2} maxLength={1600}
+                  className="flex-1 text-sm border border-gray-200 rounded-xl px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-gray-300" />
+                <button onClick={sendSMS} disabled={sending || !smsBody.trim()}
+                  className="self-end bg-gray-900 text-white text-sm font-semibold px-4 py-2 rounded-xl hover:bg-gray-700 disabled:opacity-40 transition-colors">
+                  {sending ? '…' : 'Send'}
+                </button>
+              </div>
+              <p className="text-xs text-gray-300 mt-1 text-right">{smsBody.length}/160</p>
+            </div>
+          )}
+
+          {/* Appointments tab */}
+          {tab === 'appointments' && (
+            <div className="space-y-3">
+              {appointments.length === 0 && <p className="text-sm text-gray-400 text-center py-8 bg-white rounded-xl border border-gray-200">No appointments yet.</p>}
+              {appointments.map(appt => (
+                <div key={appt.id} className="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-gray-800">
+                      {new Date(appt.startTime).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+                      {' · '}
+                      {new Date(appt.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                    <p className="text-xs text-gray-400 capitalize mt-0.5">{appt.source}</p>
+                  </div>
+                  <span className={`text-xs px-2 py-1 rounded-full font-semibold capitalize ${appt.status === 'scheduled' ? 'bg-green-100 text-green-700' : appt.status === 'cancelled' ? 'bg-red-100 text-red-600' : 'bg-gray-100 text-gray-500'}`}>
+                    {appt.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

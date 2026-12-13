@@ -116,6 +116,18 @@ export const Leads: CollectionConfig = {
         { label: 'Spam', value: 'spam' },
       ],
     },
+    {
+      name: 'source',
+      type: 'select',
+      defaultValue: 'website',
+      options: [
+        { label: 'Website Form',  value: 'website' },
+        { label: 'Phone Call',    value: 'phone' },
+        { label: 'Referral',      value: 'referral' },
+        { label: 'Calendly',      value: 'calendly' },
+        { label: 'Other',         value: 'other' },
+      ],
+    },
     { name: 'notes', type: 'textarea' },
     { name: 'nextFollowUp', type: 'date' },
     { name: 'dealValue', type: 'number' },
