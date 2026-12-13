@@ -72,16 +72,24 @@ export async function POST(req: Request) {
   const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
   let twilioSid: string;
   try {
-    const msg = await client.messages.create({
+    // Prefer MessagingServiceSid (handles delivery routing); fall back to From number
+    const msgParams: Parameters<typeof client.messages.create>[0] = {
       body: message,
-      from: process.env.TWILIO_FROM_NUMBER!,
       to: lead.phone,
-    });
+      ...(process.env.TWILIO_MESSAGING_SERVICE_SID
+        ? { messagingServiceSid: process.env.TWILIO_MESSAGING_SERVICE_SID }
+        : { from: process.env.TWILIO_FROM_NUMBER! }),
+    };
+    const msg = await client.messages.create(msgParams);
     twilioSid = msg.sid;
   } catch (err) {
     console.error('[sms/send] Twilio error:', err);
     return NextResponse.json({ error: 'SMS send failed' }, { status: 502 });
   }
+
+  const fromVal = process.env.TWILIO_MESSAGING_SERVICE_SID
+    ? `mgSvc:${process.env.TWILIO_MESSAGING_SERVICE_SID}`
+    : (process.env.TWILIO_FROM_NUMBER ?? 'unknown');
 
   // Store in Messages (cast needed until payload generate:types runs with M20 collections)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,7 +100,7 @@ export async function POST(req: Request) {
       tenant: tenantId,
       direction: 'outbound',
       body: message,
-      from: process.env.TWILIO_FROM_NUMBER!,
+      from: fromVal,
       to: lead.phone,
       twilioSid,
       status: 'sent',
